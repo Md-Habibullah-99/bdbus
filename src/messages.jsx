@@ -1,0 +1,19 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Smile, Paperclip, SendHorizontal, ImageUp, Camera, Trash2, CircleCheck, MessageSquareMore } from 'lucide-react';
+import { api, useApp, useLoad, useAct, Head, Btn, Wait, when } from './lib.jsx';
+
+const EMOJI = [...'😀😅🥰😇🙂😋🤪🤐😏🤗😪🙄🤫😴🥵😫😭😱👍🙏❤🚌'];
+export function Chat({ path, me, ticket }) {
+  const t = useLoad(path, 5000), [text, setText] = useState(''), [menu, setMenu] = useState(null), [file, setFile] = useState(null), [act, busy] = useAct(), end = useRef(), g = useRef(), c = useRef(), n = t.data?.length;
+  useEffect(() => { const m = end.current?.parentElement; if (m) m.scrollTop = m.scrollHeight; }, [n]); useEffect(() => () => file && URL.revokeObjectURL(file.url), [file]);
+  const pick = (e) => { const f = e.target.files[0]; e.target.value = ''; setMenu(null); if (f) setFile({ f, url: URL.createObjectURL(f) }); };
+  const send = () => act(async () => { if (!text.trim() && !file) return; const up = file && (await api('POST', '/files', file.f)); t.set(await api('POST', path, { body: text, file: up?.name, ticket })); setText(''); setFile(null); setMenu(null); });
+  return <div className="chat"><div className="msgs" aria-live="polite">{!t.data ? <Wait of={t} /> : !n && <p className="wait">{me === 'user' ? 'Write to the bus authority about a problem, a lost item or the bus you are on.' : 'No messages.'}</p>}
+    {t.data?.map((m) => <div key={m.id} className={'bubble' + (m.sender === me ? ' mine' : '')}><small><MessageSquareMore size={14} className="blue" />{when(m.created)}{m.code && ` · Ticket ${m.code}`}</small>{m.file && (m.fileType.startsWith('video') ? <video controls src={'/api/files/' + m.file} /> : <a href={'/api/files/' + m.file} target="_blank" rel="noreferrer"><img src={'/api/files/' + m.file} alt="Attachment" /></a>)}{m.body && <p>{m.body}</p>}</div>)}<div ref={end} /></div>
+    {file && <div className="upload"><div className="between"><CircleCheck color="#1a8f4a" /><span>1 file ready</span><button className="icon" aria-label="Remove file" onClick={() => setFile(null)}><Trash2 size={20} /></button></div>{file.f.type.startsWith('video') ? <video controls src={file.url} /> : <img src={file.url} alt="" />}<small>{file.f.name}</small><Btn busy={busy} onClick={send}>{busy ? 'Sending…' : 'Send file'}</Btn></div>}
+    {menu === 'emoji' && <div className="pop emoji">{EMOJI.map((e) => <button key={e} onClick={() => setText(text + e)}>{e}</button>)}</div>}{menu === 'file' && <div className="pop attach"><button onClick={() => g.current.click()}><ImageUp size={20} />Attach from gallery</button><button onClick={() => c.current.click()}><Camera size={20} />Camera</button></div>}
+    <input ref={g} hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" onChange={pick} /><input ref={c} hidden type="file" accept="image/*,video/*" capture="environment" onChange={pick} />
+    <form className="compose" onSubmit={(e) => { e.preventDefault(); send(); }}><input aria-label="Message" placeholder="Write a message" value={text} maxLength={2000} onFocus={() => setMenu(null)} onChange={(e) => setText(e.target.value)} /><button type="button" className="icon" aria-label="Emoji" aria-expanded={menu === 'emoji'} onClick={() => setMenu(menu === 'emoji' ? null : 'emoji')}><Smile /></button><button type="button" className="icon" aria-label="Attach" aria-expanded={menu === 'file'} onClick={() => setMenu(menu === 'file' ? null : 'file')}><Paperclip /></button><button className="icon" aria-label="Send" disabled={busy || (!text.trim() && !file)}><SendHorizontal fill="currentColor" /></button></form></div>;
+}
+export default function Messages() { const [q] = useSearchParams(); return <div className="page nopad"><Head title="Message" /><Chat path="/messages" me="user" ticket={q.get('ticket')} /></div>; }
